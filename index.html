@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz App 5.0 ELITE</title>
+<style>
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:linear-gradient(135deg,#141e30,#243b55);
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+color:white;
+}
+.container{
+width:95%;
+max-width:520px;
+background:#ffffff10;
+backdrop-filter:blur(12px);
+padding:25px;
+border-radius:15px;
+box-shadow:0 15px 40px rgba(0,0,0,0.6);
+animation:fadeIn 0.5s ease-in-out;
+}
+@keyframes fadeIn{
+from{opacity:0;transform:translateY(10px);}
+to{opacity:1;transform:translateY(0);}
+}
+input{
+width:100%;
+padding:10px;
+margin:8px 0;
+border-radius:8px;
+border:none;
+font-size:16px;
+}
+button{
+width:100%;
+padding:10px;
+margin:6px 0;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-size:16px;
+transition:0.3s;
+}
+.primary{background:#2563eb;color:white;}
+.primary:hover{transform:scale(1.05);}
+.answer-btn{background:#ffffff20;color:white;}
+.answer-btn:hover{background:#ffffff40;}
+.correct{background:#22c55e!important;}
+.wrong{background:#ef4444!important;}
+#next-btn{display:none;background:#6366f1;color:white;}
+#restart-btn{display:none;background:#10b981;color:white;}
+.progress{height:8px;background:#ffffff30;border-radius:5px;margin:10px 0;}
+.progress-bar{height:8px;width:0%;background:#22c55e;border-radius:5px;transition:0.3s;}
+table{width:100%;margin-top:10px;border-collapse:collapse;font-size:14px;}
+td{border-bottom:1px solid #ffffff30;padding:4px;}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div id="start-screen">
+<h2>Введите ваше имя</h2>
+<input type="text" id="playerName" placeholder="Ваше имя">
+<button class="primary" onclick="startGame()">Начать игру</button>
+</div>
+
+<div id="quiz-screen" style="display:none;">
+<div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+<h2 id="question"></h2>
+<div id="timer"></div>
+<div id="answers"></div>
+<button id="next-btn">Следующий</button>
+<button id="restart-btn">В меню</button>
+<div id="result"></div>
+
+<h3>🏆 Leaderboard</h3>
+<table id="leaderboard"></table>
+</div>
+
+</div>
+
+<script>
+const quizData=[
+{question:"Столица Японии?",answers:["Токио","Пекин","Сеул","Бангкок"],correct:0},
+{question:"15 × 2 = ?",answers:["30","25","35","20"],correct:0},
+{question:"JavaScript работает где?",answers:["Сервер","Браузер","Excel","Photoshop"],correct:1}
+];
+
+let questions=[],current=0,score=0,timer,timeLeft=15,player="";
+
+const startScreen=document.getElementById("start-screen");
+const quizScreen=document.getElementById("quiz-screen");
+const questionEl=document.getElementById("question");
+const answersEl=document.getElementById("answers");
+const nextBtn=document.getElementById("next-btn");
+const restartBtn=document.getElementById("restart-btn");
+const resultEl=document.getElementById("result");
+const timerEl=document.getElementById("timer");
+const progressBar=document.getElementById("progressBar");
+const leaderboard=document.getElementById("leaderboard");
+
+const correctSound=new Audio("https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3");
+const wrongSound=new Audio("https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-buzz-950.mp3");
+
+function shuffle(a){return a.sort(()=>Math.random()-0.5);}
+
+function startGame(){
+player=document.getElementById("playerName").value.trim();
+if(player===""){alert("Введите имя!");return;}
+questions=shuffle([...quizData]);
+current=0;score=0;
+startScreen.style.display="none";
+quizScreen.style.display="block";
+showQuestion();
+}
+
+function showQuestion(){
+reset();
+startTimer();
+let q=questions[current];
+questionEl.innerText=q.question;
+shuffle([...q.answers]).forEach(ans=>{
+let btn=document.createElement("button");
+btn.innerText=ans;
+btn.classList.add("answer-btn");
+btn.onclick=()=>selectAnswer(ans,q);
+answersEl.appendChild(btn);
+});
+updateProgress();
+}
+
+function reset(){
+clearInterval(timer);
+nextBtn.style.display="none";
+while(answersEl.firstChild)answersEl.removeChild(answersEl.firstChild);
+}
+
+function startTimer(){
+timeLeft=15;
+timerEl.innerText="Время: "+timeLeft;
+timer=setInterval(()=>{
+timeLeft--;
+timerEl.innerText="Время: "+timeLeft;
+if(timeLeft<=0){clearInterval(timer);nextBtn.style.display="block";}
+},1000);
+}
+
+function selectAnswer(selected,q){
+clearInterval(timer);
+let correct=q.answers[q.correct];
+Array.from(answersEl.children).forEach(btn=>{
+btn.disabled=true;
+if(btn.innerText===correct){btn.classList.add("correct");}
+if(btn.innerText===selected && selected!==correct){btn.classList.add("wrong");}
+});
+if(selected===correct){score++;correctSound.play();}
+else{wrongSound.play();}
+nextBtn.style.display="block";
+}
+
+nextBtn.onclick=()=>{
+current++;
+if(current<questions.length)showQuestion();
+else finishQuiz();
+};
+
+function finishQuiz(){
+reset();
+questionEl.innerText="Игра окончена!";
+resultEl.innerText=player+" набрал "+score+" из "+questions.length;
+saveScore(player,score);
+showLeaderboard();
+restartBtn.style.display="block";
+}
+
+restartBtn.onclick=()=>{
+quizScreen.style.display="none";
+startScreen.style.display="block";
+restartBtn.style.display="none";
+resultEl.innerText="";
+};
+
+function updateProgress(){
+progressBar.style.width=(current/questions.length)*100+"%";
+}
+
+function saveScore(name,score){
+let scores=JSON.parse(localStorage.getItem("leaderboard"))||[];
+scores.push({name,score});
+scores.sort((a,b)=>b.score-a.score);
+localStorage.setItem("leaderboard",JSON.stringify(scores.slice(0,5)));
+}
+
+function showLeaderboard(){
+let scores=JSON.parse(localStorage.getItem("leaderboard"))||[];
+leaderboard.innerHTML="";
+scores.forEach((s,i)=>{
+leaderboard.innerHTML+=`<tr><td>#${i+1}</td><td>${s.name}</td><td>${s.score}</td></tr>`;
+});
+}
+
+showLeaderboard();
+</script>
+
+</body>
+</html>
